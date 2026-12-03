@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StudentOS — Indian College Cockpit</title>
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Real Client-Side OCR (Tesseract.js v5) - 100% Free & Runs in Browser -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .badge-glow-green { box-shadow: 0 0 12px rgba(34, 197, 94, 0.28); }
+    .badge-glow-amber { box-shadow: 0 0 12px rgba(245, 158, 11, 0.28); }
+    .badge-glow-red { box-shadow: 0 0 12px rgba(239, 68, 68, 0.28); }
+    @media print {
+      header, .no-print, #mobile-bottom-nav { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-brand-500 selection:text-white">
+
+  <!-- Navigation Bar -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center space-x-3 cursor-pointer" onclick="switchTab('today')">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-400 flex items-center justify-center font-bold text-white shadow-lg shadow-brand-500/30">
+          <i class="fa-solid fa-graduation-cap text-lg"></i>
+        </div>
+        <div>
+          <span class="font-extrabold text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-indigo-300 bg-clip-text text-transparent">StudentOS</span>
+          <span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded">India</span>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs (Desktop) -->
+      <nav class="hidden lg:flex items-center space-x-1 bg-slate-900/90 p-1.5 rounded-xl border border-slate-800">
+        <button onclick="switchTab('today')" id="tab-btn-today" class="tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-white bg-brand-600 shadow-sm">
+          <i class="fa-solid fa-compass mr-1.5"></i>Today
+        </button>
+        <button onclick="switchTab('attendance')" id="tab-btn-attendance" class="tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
+          <i class="fa-solid fa-calculator mr-1.5"></i>Bunk & Marks
+        </button>
+        <button onclick="switchTab('ocr')" id="tab-btn-ocr" class="tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
+          <i class="fa-solid fa-camera mr-1.5"></i>ERP & Routine Scan
+        </button>
+        <button onclick="switchTab('budget')" id="tab-btn-budget" class="tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
+          <i class="fa-solid fa-wallet mr-1.5"></i>₹ Wallet
+        </button>
+        <button onclick="switchTab('career')" id="tab-btn-career" class="tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
+          <i class="fa-solid fa-briefcase mr-1.5"></i>Career & Exams
+        </button>
+      </nav>
+
+      <!-- Right Action Pills -->
+      <div class="flex items-center space-x-2">
+        <button onclick="openProfileSettingsModal()" title="Edit Your Name, College & Data" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700 hover:text-white transition flex items-center gap-1.5">
+          <i class="fa-solid fa-user-gear text-brand-400"></i>
+          <span class="hidden sm:inline" id="header-user-name">Setup Profile</span>
+        </button>
+        <button onclick="openPortfolioModal()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/20 transition flex items-center space-x-1.5">
+          <i class="fa-solid fa-share-nodes"></i>
+          <span class="hidden sm:inline">1-Link Portfolio</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Banner -->
+  <div id="toast-container" class="fixed top-20 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+
+    <!-- ==================== VIEW 1: TODAY COCKPIT ==================== -->
+    <section id="view-today" class="view-panel space-y-6">
+      <!-- Greeting Banner -->
+      <div class="p-6 rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950/40 to-slate-900 border border-slate-800/80 shadow-xl relative overflow-hidden">
+        <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <h1 class="text-2xl font-bold tracking-tight text-white" id="today-greeting">
+                Welcome to StudentOS ☕
+              </h1>
+              <button onclick="openProfileSettingsModal()" class="text-[11px] px-2 py-0.5 rounded-md bg-slate-800/80 hover:bg-slate-700 text-indigo-300 border border-slate-700 transition">
+                <i class="fa-solid fa-pen mr-1"></i>Edit Name / College
+              </button>
+            </div>
+            <p class="text-slate-400 text-sm mt-1" id="today-subtitle">Click "Edit Name / College" to personalize your semester & university</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="switchTab('attendance'); openSubjectModal();" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-brand-600 hover:bg-brand-500 text-white shadow-lg shadow-brand-600/30 transition flex items-center gap-1.5">
+              <i class="fa-solid fa-plus"></i> Add Subject
+            </button>
+            <button onclick="switchTab('ocr')" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-1.5">
+              <i class="fa-solid fa-camera"></i> Scan ERP Screenshot
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sample Data Notice / Fresh Start Bar -->
+      <div id="demo-banner" class="hidden p-3.5 rounded-xl bg-indigo-950/30 border border-indigo-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2 text-indigo-200">
+          <i class="fa-solid fa-wand-magic-sparkles text-indigo-400"></i>
+          <span>Showing sample starter data so you can explore. Edit any item directly, or clear everything to start from scratch.</span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="clearAllToFresh()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-red-950/60 text-red-300 border border-red-500/30 font-semibold transition">
+            Clear All & Start Fresh
+          </button>
+          <button onclick="dismissDemoBanner()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition">
+            Dismiss
+          </button>
+        </div>
+      </div>
+
+      <!-- 3 Key Metric Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Attendance Health -->
+        <div onclick="switchTab('attendance')" class="cursor-pointer p-5 rounded-2xl bg-slate-900 border border-slate-800 relative hover:border-slate-700 transition">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+            <span class="font-semibold uppercase tracking-wider">Internal Marks Radar</span>
+            <i class="fa-solid fa-chart-pie text-brand-400"></i>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <span class="text-3xl font-extrabold text-white" id="stat-avg-attendance">0%</span>
+            <span class="text-xs text-emerald-400 font-semibold" id="stat-avg-marks">0 / 0 Marks</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-2 flex items-center gap-1.5" id="stat-attendance-hint">
+            No subjects added yet
+          </p>
+        </div>
+
+        <!-- Daily Pocket Money -->
+        <div onclick="switchTab('budget')" class="cursor-pointer p-5 rounded-2xl bg-slate-900 border border-slate-800 relative hover:border-slate-700 transition">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+            <span class="font-semibold uppercase tracking-wider">Daily Spend Cap</span>
+            <i class="fa-solid fa-indian-rupee-sign text-emerald-400"></i>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <span class="text-3xl font-extrabold text-emerald-400" id="stat-daily-left">₹0</span>
+            <span class="text-xs text-slate-400" id="stat-daily-cap-sub">safe / day</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-2 flex items-center gap-1.5" id="stat-today-spent-hint">
+            ₹0 spent today
+          </p>
+        </div>
+
+        <!-- Upcoming Exam Gap Alert -->
+        <div onclick="switchTab('career')" class="cursor-pointer p-5 rounded-2xl bg-slate-900 border border-slate-800 relative hover:border-slate-700 transition">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+            <span class="font-semibold uppercase tracking-wider">Next Exam Countdown</span>
+            <i class="fa-solid fa-clock text-indigo-400"></i>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <span class="text-3xl font-extrabold text-white" id="stat-next-exam-days">--</span>
+            <span class="text-xs text-indigo-300 font-semibold truncate" id="stat-next-exam-name">No exams added</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-2 flex items-center gap-1.5" id="stat-next-exam-hint">
+            Add exams or scan routine notice
+          </p>
+        </div>
+      </div>
+
+      <!-- Urgent Attention: Bunk / Marks Alerts Feed -->
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-bold text-slate-200 uppercase tracking-wider flex items-center gap-2">
+            <i class="fa-solid fa-bullseye text-brand-400"></i> Actionable Bunk & Marks Alerts
+          </h2>
+          <button onclick="switchTab('attendance')" class="text-xs text-indigo-400 hover:underline">Manage all subjects →</button>
+        </div>
+        <div class="space-y-3" id="today-alerts-container">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: ATTENDANCE & BUNK CALCULATOR ==================== -->
+    <section id="view-attendance" class="view-panel hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-bold text-white tracking-tight">Attendance & Internal Marks Engine</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Customize your college's attendance brackets, edit any subject, and simulate bunks.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openSubjectModal()" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-brand-600 hover:bg-brand-500 text-white transition flex items-center gap-1.5 shadow-lg shadow-brand-600/20">
+            <i class="fa-solid fa-plus"></i> Add Subject
+          </button>
+          <button onclick="openCustomRulesModal()" class="px-3 py-2 text-xs font-semibold rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-sliders"></i> Customize College Rules
+          </button>
+          <button onclick="loadSampleSubjects()" class="px-3 py-2 text-xs font-semibold rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+            Load Sample
+          </button>
+        </div>
+      </div>
+
+      <!-- College Scheme Selector -->
+      <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center font-bold shrink-0">
+            <i class="fa-solid fa-award"></i>
+          </div>
+          <div>
+            <span class="text-xs font-bold text-slate-200">College Attendance Rule Preset</span>
+            <p class="text-[11px] text-slate-400" id="active-rule-summary">Loading rule summary...</p>
+          </div>
+        </div>
+        <select id="scheme-selector" onchange="changeCollegeScheme(this.value)" class="w-full md:w-auto bg-slate-800 border border-slate-700 text-xs text-slate-200 rounded-lg px-3 py-2 font-medium focus:outline-none focus:ring-1 focus:ring-brand-500">
+          <option value="du-autonomous-5">5-Mark Standard (90%+=5, 85%+=4, 80%+=3, 75%+=2)</option>
+          <option value="paper-3">3-Mark Paper/Lab (90%+=3, 80%+=2, 75%+=1)</option>
+          <option value="strict-75">Strict 75% Cutoff Only (0 Marks, Detention Safety)</option>
+          <option value="custom">Custom College Brackets (Your Rules)</option>
+        </select>
+      </div>
+
+      <!-- Subjects Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="subjects-container">
+        <!-- Injected via JavaScript -->
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: ERP SCREENSHOT & ROUTINE OCR ==================== -->
+    <section id="view-ocr" class="view-panel hidden space-y-6">
+      <div class="max-w-3xl mx-auto space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-white tracking-tight">ERP Screenshot & Notice Scanner</h2>
+            <p class="text-xs text-slate-400 mt-1">Real in-browser OCR powered by Tesseract.js (100% free & private — your image never leaves your device).</p>
+          </div>
+          <!-- Scan Mode Toggle -->
+          <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-800 shrink-0">
+            <button onclick="setScanMode('attendance')" id="scan-mode-attendance" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-brand-600 text-white transition">
+              Attendance Table
+            </button>
+            <button onclick="setScanMode('exam')" id="scan-mode-exam" class="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition">
+              Exam Routine
+            </button>
+          </div>
+        </div>
+
+        <!-- Drag & Drop / Paste Box -->
+        <div id="ocr-dropzone"
+          class="p-8 rounded-2xl border-2 border-dashed border-slate-700 hover:border-brand-500 bg-slate-900/60 transition text-center cursor-pointer group"
+          onclick="document.getElementById('erp-file-input').click()">
+          <input type="file" id="erp-file-input" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
+          <div id="ocr-preview-img-wrap" class="hidden mb-4">
+            <img id="ocr-preview-img" src="" alt="Uploaded screenshot" class="max-h-56 mx-auto rounded-xl border border-slate-700 shadow-lg object-contain">
+          </div>
+          <div id="ocr-drop-placeholder">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-brand-500/10 text-brand-400 flex items-center justify-center text-2xl group-hover:scale-110 transition">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+            </div>
+            <h3 class="font-bold text-white text-base mt-4" id="ocr-drop-title">Drop your ERP attendance screenshot here</h3>
+            <p class="text-xs text-slate-400 mt-1">Supports PNG, JPG, WebP · Or press <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-[10px]">Ctrl+V</kbd> to paste a screenshot directly</p>
+          </div>
+          <button type="button" class="mt-4 px-4 py-2 text-xs font-semibold rounded-xl bg-brand-600 text-white hover:bg-brand-500 transition">
+            Choose Screenshot File
+          </button>
+        </div>
+
+        <!-- Live OCR Progress Bar -->
+        <div id="ocr-progress-box" class="hidden p-5 rounded-2xl bg-slate-900 border border-indigo-500/30 space-y-2.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-indigo-300 flex items-center gap-2">
+              <i class="fa-solid fa-spinner fa-spin"></i>
+              <span id="ocr-status-text">Initializing OCR Engine...</span>
+            </span>
+            <span class="font-mono text-indigo-400 font-bold" id="ocr-progress-pct">0%</span>
+          </div>
+          <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+            <div id="ocr-progress-bar" class="bg-brand-500 h-full rounded-full transition-all duration-200" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- Alternative: Paste Text Directly OR Optional Gemini Free AI Key -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-200"><i class="fa-solid fa-paste text-emerald-400 mr-1.5"></i>Or Paste Portal Text</span>
+              <span class="text-[10px] text-slate-500">Instant (No OCR wait)</span>
+            </div>
+            <textarea id="ocr-raw-text" rows="4" placeholder="Paste rows copied from TCS iON / CollPoll or edit OCR text here...&#10;Example:&#10;Operating Systems 26/31&#10;Computer Networks 20 27 74%"
+              class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 font-mono focus:outline-none focus:ring-1 focus:ring-brand-500"></textarea>
+            <button onclick="parseCurrentRawText()" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+              Parse Text Above →
+            </button>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-2.5 flex flex-col justify-between">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-200"><i class="fa-solid fa-wand-magic-sparkles text-amber-400 mr-1.5"></i>Tips for Best Scan</span>
+                <span class="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded font-semibold">100% Free</span>
+              </div>
+              <ul class="text-[11px] text-slate-400 space-y-1 list-disc list-inside">
+                <li>Crop tightly around the attendance or exam table.</li>
+                <li>High contrast / desktop ERP screenshots read most accurately.</li>
+                <li>You can edit every detected subject, count, and marks weightage below before saving!</li>
+              </ul>
+            </div>
+            <div class="pt-2 border-t border-slate-800 space-y-1.5">
+              <label class="text-[10px] font-semibold text-slate-400 block">Optional: Free Gemini API Key (for messy/handwritten photos, stays in browser)</label>
+              <div class="flex gap-1.5">
+                <input type="password" id="gemini-key-input" placeholder="AIza... (optional)" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-500">
+                <button onclick="saveGeminiKey()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 border border-slate-700">Save</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Editable Parsed Attendance Review Table -->
+        <div id="ocr-results" class="hidden p-5 rounded-2xl bg-slate-900 border border-emerald-500/30 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-bold text-emerald-400 flex items-center gap-1.5" id="ocr-result-heading">
+                <i class="fa-solid fa-check-circle"></i> Review & Edit Extracted Data
+              </span>
+              <p class="text-[11px] text-slate-400">Fix any typo or adjust Attended / Total / Max Marks before saving.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="addBlankOcrRow()" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                + Add Row
+              </button>
+              <button onclick="applyOcrToApp('merge')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition">
+                Add / Update Subjects
+              </button>
+              <button onclick="applyOcrToApp('replace')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition">
+                Replace All
+              </button>
+            </div>
+          </div>
+          <div class="space-y-2" id="ocr-preview-list">
+            <!-- Editable rows populated by JS -->
+          </div>
+        </div>
+
+        <!-- Editable Parsed Exam Routine Review -->
+        <div id="ocr-exam-results" class="hidden p-5 rounded-2xl bg-slate-900 border border-indigo-500/30 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-calendar-check"></i> Extracted Exam Routine
+              </span>
+              <p class="text-[11px] text-slate-400">Verify exam subject names & dates, then add to your Exam Countdown.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="addBlankOcrExamRow()" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                + Add Exam
+              </button>
+              <button onclick="applyOcrExamsToApp()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition">
+                Save to Exam Planner
+              </button>
+            </div>
+          </div>
+          <div class="space-y-2" id="ocr-exam-preview-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: STUDENT WALLET & BUDGET ==================== -->
+    <section id="view-budget" class="view-panel hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-bold text-white tracking-tight">Student Micro-Budget & Flat Ledger</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Set your pocket money, log daily ₹ expenses, and track roommate splits.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="openBudgetSettingsModal()" class="px-3 py-2 text-xs font-semibold rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-gear"></i> Set Allowance
+          </button>
+          <button onclick="openExpenseModal()" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-1.5 shadow-lg shadow-emerald-600/20">
+            <i class="fa-solid fa-plus"></i> Log Expense (₹)
+          </button>
+        </div>
+      </div>
+
+      <!-- Budget Health Cards (100% Dynamic) -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-slate-400 font-semibold uppercase">Monthly Pocket Money</span>
+            <button onclick="openBudgetSettingsModal()" class="text-[11px] text-indigo-400 hover:underline">Edit</button>
+          </div>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span class="text-2xl font-extrabold text-white" id="budget-allowance-val">₹0</span>
+            <span class="text-xs text-slate-400" id="budget-spent-val">₹0 spent</span>
+          </div>
+          <div class="w-full bg-slate-800 h-2 rounded-full mt-3 overflow-hidden">
+            <div id="budget-progress-bar" class="bg-brand-500 h-full rounded-full transition-all" style="width: 0%;"></div>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-2" id="budget-remaining-text">₹0 remaining</p>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800">
+          <span class="text-xs text-slate-400 font-semibold uppercase">Daily Safe Burn Target</span>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span class="text-2xl font-extrabold text-emerald-400" id="budget-daily-target">₹0 / day</span>
+          </div>
+          <p class="text-[11px] mt-3 flex items-center gap-1" id="budget-daily-status">
+            <i class="fa-solid fa-shield-heart"></i> Set allowance to track burn rate
+          </p>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-slate-400 font-semibold uppercase">Roommate Split Ledger</span>
+            <button onclick="openSplitModal()" class="text-[11px] text-indigo-400 hover:underline">+ Add Split</button>
+          </div>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span class="text-2xl font-extrabold text-amber-400" id="split-net-val">₹0</span>
+            <span class="text-xs text-slate-400" id="split-net-label">Settled</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-3 truncate" id="split-summary-text">No pending flat/mess splits</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Recent Expenses List -->
+        <div class="lg:col-span-2 p-5 rounded-2xl bg-slate-900 border border-slate-800">
+          <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-3">Transactions</h3>
+          <div class="space-y-2.5" id="expenses-container">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Roommate Splits List -->
+        <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Flat / Roommate Splits</h3>
+            <button onclick="openSplitModal()" class="text-xs text-emerald-400 hover:underline">+ Add</button>
+          </div>
+          <div class="space-y-2.5" id="splits-container">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: CAREER, EXAMS & PORTFOLIO ==================== -->
+    <section id="view-career" class="view-panel hidden space-y-6">
+      <!-- Upcoming Exams & Gap Analyzer -->
+      <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-white tracking-tight flex items-center gap-2">
+              <i class="fa-solid fa-calendar-days text-indigo-400"></i> Exam Routine & Gap Analyzer
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">Add exam dates manually or scan your noticeboard photo in the ERP & Routine Scan tab.</p>
+          </div>
+          <button onclick="openExamModal()" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition flex items-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-plus"></i> Add Exam Date
+          </button>
+        </div>
+        <div id="exams-container" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Placement / Internship Kanban -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
+        <div>
+          <h2 class="text-xl font-bold text-white tracking-tight">Placement & Internship Pipeline</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Track your applications and customize your public 1-link portfolio.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="openJobModal()" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-brand-600 hover:bg-brand-500 text-white transition flex items-center gap-1.5">
+            <i class="fa-solid fa-plus"></i> Add Application
+          </button>
+          <button onclick="openPortfolioModal()" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-eye"></i> Edit / Preview Portfolio
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4" id="kanban-container">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODAL: PROFILE & DATA SETTINGS ==================== -->
+  <div id="profile-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full max-w-lg rounded-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-2xl relative">
+      <button onclick="closeModal('profile-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button>
+      <h3 class="text-base font-bold text-white">Personalize StudentOS</h3>
+      <div class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">Your Full Name</label>
+            <input type="text" id="prof-input-name" placeholder="e.g. Riya Sharma" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">Portfolio Handle</label>
+            <input type="text" id="prof-input-username" placeholder="e.g. riyasharma" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">College / University</label>
+            <input type="text" id="prof-input-college" placeholder="e.g. Delhi University / VTU / NIT" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">Degree, Branch & Semester</label>
+            <input type="text" id="prof-input-degree" placeholder="e.g. B.Tech CSE · Sem 5" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+          </div>
+        </div>
+      </div>
+
+      <button onclick="saveProfileSettings()" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs transition">
+        Save Profile
+      </button>
+
+      <div class="pt-4 border-t border-slate-800 space-y-2">
+        <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Your Data Controls (100% Local)</span>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <button onclick="exportDataBackup()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 transition">
+            <i class="fa-solid fa-download mr-1"></i> Export JSON
+          </button>
+          <button onclick="document.getElementById('import-json-input').click()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 transition">
+            <i class="fa-solid fa-upload mr-1"></i> Import JSON
+          </button>
+          <input type="file" id="import-json-input" accept=".json" class="hidden" onchange="importDataBackup(event)">
+          <button onclick="clearAllToFresh()" class="col-span-2 sm:col-span-1 px-3 py-2 rounded-lg bg-red-950/50 hover:bg-red-900/60 text-xs text-red-300 border border-red-500/30 transition">
+            <i class="fa-solid fa-trash mr-1"></i> Reset Blank
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD / EDIT SUBJECT ==================== -->
+  <div id="subject-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full max-w-md rounded-2xl p-6 space-y-4 shadow-2xl relative">
+      <button onclick="closeModal('subject-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button>
+      <h3 class="text-base font-bold text-white" id="subject-modal-title">Add Course / Subject</h3>
+      <input type="hidden" id="modal-sub-id">
+      <div class="space-y-3">
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-2">
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">Subject Name</label>
+            <input type="text" id="modal-sub-name" placeholder="e.g. Operating Systems" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">Code (opt.)</label>
+            <input type="text" id="modal-sub-code" placeholder="CS501" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">Classes Attended</label>
+            <input type="number" id="modal-sub-attended" min="0" value="0" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">Total Classes Held</label>
+            <input type="number" id="modal-sub-total" min="0" value="0" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">Paper Max IA Marks</label>
+            <select id="modal-sub-weight" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+              <option value="5">5 Internal Marks</option>
+              <option value="3">3 Internal Marks</option>
+              <option value="0">0 Marks (Cutoff Only)</option>
+              <option value="custom">Use Custom Rules</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">Min Cutoff (%)</label>
+            <input type="number" id="modal-sub-target" min="1" max="99" value="75" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+          </div>
+        </div>
+      </div>
+      <button onclick="saveSubjectModal()" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs transition">
+        Save Subject
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CUSTOM COLLEGE RULES ==================== -->
+  <div id="rules-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full max-w-lg rounded-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-2xl relative">
+      <button onclick="closeModal('rules-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button>
+      <div>
+        <h3 class="text-base font-bold text-white">Custom College Attendance Rules</h3>
+        <p class="text-xs text-slate-400 mt-0.5">Define your exact minimum cutoff and mark brackets (e.g., 90%+=5, 85%+=4, etc.).</p>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400 block mb-1">Global Min Cutoff (%)</label>
+          <input type="number" id="rule-min-cutoff" min="1" max="99" value="75" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400 block mb-1">Max Marks (Custom)</label>
+          <input type="number" id="rule-max-marks" min="0" max="50" value="5" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+        </div>
+      </div>
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-300">Percentage Brackets (Min % → Marks)</span>
+          <button onclick="addRuleBracketRow()" class="text-xs text-indigo-400 hover:underline">+ Add Bracket</button>
+        </div>
+        <div id="rule-brackets-list" class="space-y-2"></div>
+      </div>
+      <button onclick="saveCustomRules()" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs transition">
+        Apply Custom College Rules
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: EXPENSE ENTRY ==================== -->
+  <div id="expense-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full max-w-md rounded-2xl p-6 space-y-4 shadow-2xl relative">
+      <button onclick="closeModal('expense-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button>
+      <h3 class="text-base font-bold text-white">Log Expense (₹)</h3>
+      <div class="space-y-3">
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400 block mb-1">What did you spend on?</label>
+          <input type="text" id="exp-note" placeholder="e.g. Canteen Chai, Printout, Metro" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">Amount (₹)</label>
+            <input type="number" id="exp-amount" min="1" placeholder="50" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">Category</label>
+            <select id="exp-category" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+              <option value="food">Food / Canteen</option>
+              <option value="commute">Commute / Auto</option>
+              <option value="academics">Academics / Print</option>
+              <option value="housing">Room / Flat</option>
+              <option value="leisure">Other / Fun</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400 block mb-1">Date</label>
+          <input type="date" id="exp-date" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+        </div>
+      </div>
+      <button onclick="saveNewExpense()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition">
+        Add Expense
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: BUDGET SETTINGS ==================== -->
+  <div id="budget-settings-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full max-w-sm rounded-2xl p-6 space-y-4 shadow-2xl relative">
+      <button onclick="closeModal('budget-settings-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button>
+      <h3 class="text-base font-bold text-white">Monthly Budget Settings</h3>
+      <div class="space-y-3">
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400 block mb-1">Monthly Pocket Money / Allowance (₹)</label>
+          <input type="number" id="bud-allowance-input" min="0" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400 block mb-1">Days Left in Cycle (leave blank for auto)</label>
+          <input type="number" id="bud-days-input" min="1" max="31" placeholder="Auto (days left in month)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+        </div>
+      </div>
+      <button onclick="saveBudgetSettings()" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs transition">
+        Save Budget
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ROOMMATE SPLIT ==================== -->
+  <div id="split-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full max-w-sm rounded-2xl p-6 space-y-4 shadow-2xl relative">
+      <button onclick="closeModal('split-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button>
+      <h3 class="text-base font-bold text-white">Add Roommate / Friend Split</h3>
+      <div class="space-y-3">
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400 block mb-1">Friend / Roommate Name</label>
+          <input type="text" id="split-person" placeholder="e.g. Rahul" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400 block mb-1">Reason</label>
+          <input type="text" id="split-reason" placeholder="e.g. Wi-Fi Bill / Mess / Biryani" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">Amount (₹)</label>
+            <input type="number" id="split-amount" min="1" placeholder="200" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">Direction</label>
+            <select id="split-type" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+              <option value="owed_to_me">They owe me</option>
+              <option value="i_owe">I owe them</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <button onclick="saveNewSplit()" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs transition">
+        Add Split
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD EXAM ==================== -->
+  <div id="exam-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full max-w-sm rounded-2xl p-6 space-y-4 shadow-2xl relative">
+      <button onclick="closeModal('exam-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button>
+      <h3 class="text-base font-bold text-white">Add Exam Date</h3>
+      <div class="space-y-3">
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400 block mb-1">Subject Name</label>
+          <input type="text" id="exam-sub-input" placeholder="e.g. Operating Systems" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400 block mb-1">Exam Date</label>
+          <input type="date" id="exam-date-input" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400 block mb-1">Time / Shift (optional)</label>
+          <input type="text" id="exam-shift-input" placeholder="e.g. 10:00 AM - 1:00 PM" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+        </div>
+      </div>
+      <button onclick="saveNewExam()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition">
+        Save Exam
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD APPLICATION ==================== -->
+  <div id="job-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full max-w-sm rounded-2xl p-6 space-y-4 shadow-2xl relative">
+      <button onclick="closeModal('job-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button>
+      <h3 class="text-base font-bold text-white">Add Opportunity / Application</h3>
+      <div class="space-y-3">
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400 block mb-1">Company / Hackathon</label>
+          <input type="text" id="job-company" placeholder="e.g. Razorpay / SIH" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400 block mb-1">Role / Notes</label>
+          <input type="text" id="job-role" placeholder="e.g. SDE Intern · ₹40k/mo" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400 block mb-1">Stage</label>
+          <select id="job-status" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+            <option value="wishlist">Wishlist</option>
+            <option value="applied">Applied</option>
+            <option value="interviewing">Interviewing</option>
+            <option value="offer">Offer</option>
+          </select>
+        </div>
+      </div>
+      <button onclick="saveNewJob()" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs transition">
+        Add to Pipeline
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: 1-LINK PORTFOLIO EDITOR & PREVIEW ==================== -->
+  <div id="portfolio-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full max-w-2xl rounded-2xl max-h-[90vh] overflow-y-auto p-6 space-y-5 shadow-2xl relative">
+      <button onclick="closeModal('portfolio-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button>
+
+      <div class="flex items-center justify-between pr-8">
+        <div>
+          <h3 class="text-base font-bold text-white">1-Link Student Portfolio</h3>
+          <p class="text-[11px] text-slate-400">Preview your recruiter-ready profile or switch to Edit Mode to customize everything.</p>
+        </div>
+        <button onclick="togglePortfolioEditMode()" id="port-edit-toggle-btn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-indigo-300 border border-slate-700 transition">
+          <i class="fa-solid fa-pen mr-1"></i> Edit Portfolio
+        </button>
+      </div>
+
+      <!-- Portfolio PREVIEW Panel -->
+      <div id="portfolio-preview-panel" class="space-y-5 border-t border-slate-800 pt-4">
+        <div class="flex items-center gap-4">
+          <div id="port-view-initials" class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-400 flex items-center justify-center text-white text-2xl font-bold shadow-lg shrink-0">
+            ST
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h4 class="text-lg font-bold text-white" id="port-view-name">Your Name</h4>
+              <span id="port-view-badge" class="px-2 py-0.5 text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded font-semibold">Open to Work</span>
+            </div>
+            <p class="text-xs text-slate-400" id="port-view-edu">Degree · University</p>
+            <p class="text-xs text-indigo-400 font-mono mt-0.5" id="port-view-url">studentos.vercel.app/p/yourname</p>
+          </div>
+        </div>
+
+        <p class="text-xs text-slate-300 bg-slate-950/60 p-3.5 rounded-xl border border-slate-800" id="port-view-bio"></p>
+
+        <div>
+          <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Tech Stack & Skills</h4>
+          <div class="flex flex-wrap gap-1.5" id="port-view-skills"></div>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Featured Projects</h4>
+          <div class="space-y-2.5" id="port-view-projects"></div>
+        </div>
+
+        <div class="flex flex-wrap gap-2 pt-2">
+          <button onclick="copyPortfolioLink()" class="flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-copy"></i> Copy Link
+          </button>
+          <button onclick="downloadStandalonePortfolio()" class="px-4 py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-semibold border border-emerald-500/30 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-file-code"></i> Download HTML Page (Free Host)
+          </button>
+          <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition">
+            <i class="fa-solid fa-file-pdf"></i> PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Portfolio EDIT Panel -->
+      <div id="portfolio-edit-panel" class="hidden space-y-4 border-t border-slate-800 pt-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">Full Name</label>
+            <input type="text" id="port-in-name" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">Username / Handle</label>
+            <input type="text" id="port-in-username" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">University / College</label>
+            <input type="text" id="port-in-college" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-400 block mb-1">Degree & Grad Year</label>
+            <input type="text" id="port-in-degree" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+          </div>
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400 block mb-1">Short Bio</label>
+          <textarea id="port-in-bio" rows="2" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"></textarea>
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400 block mb-1">Skills (comma separated)</label>
+          <input type="text" id="port-in-skills" placeholder="Python, React, SQL, Excel" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+        </div>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-[11px] font-semibold text-slate-400">Projects</label>
+            <button onclick="addPortfolioProjectRow()" class="text-xs text-indigo-400 hover:underline">+ Add Project</button>
+          </div>
+          <div id="port-edit-projects-list" class="space-y-2"></div>
+        </div>
+        <button onclick="savePortfolioEdits()" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs transition">
+          Save & Preview Portfolio
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Mobile Nav -->
+  <div id="mobile-bottom-nav" class="lg:hidden sticky bottom-0 z-40 border-t border-slate-800 bg-slate-950/95 backdrop-blur-md px-2 py-2 flex items-center justify-around">
+    <button onclick="switchTab('today')" class="mobile-tab-btn flex flex-col items-center text-[10px] font-medium text-brand-400" id="m-tab-today">
+      <i class="fa-solid fa-compass text-base mb-1"></i> Today
+    </button>
+    <button onclick="switchTab('attendance')" class="mobile-tab-btn flex flex-col items-center text-[10px] font-medium text-slate-400" id="m-tab-attendance">
+      <i class="fa-solid fa-calculator text-base mb-1"></i> Marks
+    </button>
+    <button onclick="switchTab('ocr')" class="mobile-tab-btn flex flex-col items-center text-[10px] font-medium text-slate-400" id="m-tab-ocr">
+      <i class="fa-solid fa-camera text-base mb-1"></i> Scan
+    </button>
+    <button onclick="switchTab('budget')" class="mobile-tab-btn flex flex-col items-center text-[10px] font-medium text-slate-400" id="m-tab-budget">
+      <i class="fa-solid fa-wallet text-base mb-1"></i> ₹ Wallet
+    </button>
+    <button onclick="switchTab('career')" class="mobile-tab-btn flex flex-col items-center text-[10px] font-medium text-slate-400" id="m-tab-career">
+      <i class="fa-solid fa-briefcase text-base mb-1"></i> Career
+    </button>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

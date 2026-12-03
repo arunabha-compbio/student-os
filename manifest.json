@@ -1,0 +1,18 @@
+{
+  "name": "StudentOS — Indian College Cockpit",
+  "short_name": "StudentOS",
+  "description": "Bunk safety calculator, internal assessment marks predictor, ERP screenshot OCR, micro-budgeting, and 1-link student portfolio.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
