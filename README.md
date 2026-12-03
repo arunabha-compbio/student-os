@@ -1,4 +1,4 @@
-# 🎓 StudentOS (India Edition)
+# 🎓 StudentOS 
 
 > The modern, all-in-one cockpit for Indian college students — 100% Free Forever, Local-First, & PWA-Ready.
 
