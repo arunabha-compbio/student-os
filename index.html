@@ -250,8 +250,13 @@
       <div class="max-w-3xl mx-auto space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 class="text-xl font-bold text-white tracking-tight">ERP Screenshot & Notice Scanner</h2>
-            <p class="text-xs text-slate-400 mt-1">Real in-browser OCR powered by Tesseract.js (100% free & private — your image never leaves your device).</p>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-xl font-bold text-white tracking-tight">ERP Screenshot & Notice Scanner</h2>
+              <span id="ai-mode-badge" class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                Free Offline Mode
+              </span>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">Works offline with Tesseract.js, or plug in a free Google AI key for Smart Cleanup on messy screenshots &amp; text.</p>
           </div>
           <!-- Scan Mode Toggle -->
           <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-800 shrink-0">
@@ -298,39 +303,54 @@
           </div>
         </div>
 
-        <!-- Alternative: Paste Text Directly OR Optional Gemini Free AI Key -->
+        <!-- Alternative: Paste Text Directly OR Google AI Smart Cleanup Key -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-slate-200"><i class="fa-solid fa-paste text-emerald-400 mr-1.5"></i>Or Paste Portal Text</span>
-              <span class="text-[10px] text-slate-500">Instant (No OCR wait)</span>
+          <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-2.5 flex flex-col justify-between">
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-200"><i class="fa-solid fa-paste text-emerald-400 mr-1.5"></i>Or Paste Messy Text</span>
+                <button type="button" onclick="loadMessyOcrSample()" class="text-[10px] px-2 py-0.5 rounded-md bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 font-semibold transition">
+                  Try Messy Sample
+                </button>
+              </div>
+              <textarea id="ocr-raw-text" rows="5" placeholder="Paste messy text from ERP portals, PDFs, or WhatsApp notices...&#10;Example:&#10;Operating Systems 26/31&#10;Computer Networks 20 27 74%"
+                class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 font-mono focus:outline-none focus:ring-1 focus:ring-brand-500"></textarea>
             </div>
-            <textarea id="ocr-raw-text" rows="4" placeholder="Paste rows copied from TCS iON / CollPoll or edit OCR text here...&#10;Example:&#10;Operating Systems 26/31&#10;Computer Networks 20 27 74%"
-              class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 font-mono focus:outline-none focus:ring-1 focus:ring-brand-500"></textarea>
-            <button onclick="parseCurrentRawText()" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
-              Parse Text Above →
-            </button>
+            <div class="flex gap-2">
+              <button id="btn-smart-parse" onclick="parseCurrentRawText(false)" class="flex-1 py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-xs font-semibold text-white transition">
+                Clean Up Text →
+              </button>
+              <button id="btn-offline-parse" onclick="parseCurrentRawText(true)" title="Test built-in offline cleaner without using AI" class="hidden py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-300 transition">
+                Offline Only
+              </button>
+            </div>
           </div>
 
-          <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-2.5 flex flex-col justify-between">
+          <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3 flex flex-col justify-between">
             <div class="space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-slate-200"><i class="fa-solid fa-wand-magic-sparkles text-amber-400 mr-1.5"></i>Tips for Best Scan</span>
-                <span class="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded font-semibold">100% Free</span>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-200"><i class="fa-solid fa-wand-magic-sparkles text-amber-400 mr-1.5"></i>AI Smart Cleanup</span>
+                <span id="ai-card-badge" class="text-[10px] bg-slate-800 text-slate-300 border border-slate-700 px-2 py-0.5 rounded font-semibold">Offline Active</span>
               </div>
-              <ul class="text-[11px] text-slate-400 space-y-1 list-disc list-inside">
-                <li>Crop tightly around the attendance or exam table.</li>
-                <li>High contrast / desktop ERP screenshots read most accurately.</li>
-                <li>You can edit every detected subject, count, and marks weightage below before saving!</li>
-              </ul>
-            </div>
-            <div class="pt-2 border-t border-slate-800 space-y-1.5">
-              <label class="text-[10px] font-semibold text-slate-400 block">Optional: Free Gemini API Key (for messy/handwritten photos, stays in browser)</label>
-              <div class="flex gap-1.5">
-                <input type="password" id="gemini-key-input" placeholder="AIza... (optional)" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-500">
-                <button onclick="saveGeminiKey()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 border border-slate-700">Save</button>
+              <p class="text-[11px] text-slate-400 leading-relaxed">
+                Paste your own free Google AI key below to turn messy screenshots, multi-line ERP tables, or WhatsApp exam forwards into clean rows automatically.
+              </p>
+              <div class="flex gap-1.5 pt-1">
+                <input type="password" id="gemini-key-input" placeholder="Paste Google AI key (AIza...)" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-500">
+                <button type="button" onclick="saveGeminiKey()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] font-semibold text-white transition">Save</button>
+                <button type="button" id="btn-clear-gemini-key" onclick="clearGeminiKey()" class="hidden px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-300 border border-slate-700 transition">Clear</button>
               </div>
             </div>
+            <details class="pt-2 border-t border-slate-800 text-[11px] text-slate-400">
+              <summary class="cursor-pointer font-semibold text-indigo-300 hover:text-indigo-200 select-none">
+                How to get a free Google AI key (30 sec)
+              </summary>
+              <ol class="mt-2 space-y-1 list-decimal list-inside text-[11px] text-slate-400">
+                <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-indigo-400 underline hover:text-indigo-300">Google AI Studio</a> and sign in with Google.</li>
+                <li>Click <strong class="text-slate-200">Create API key</strong> and copy it.</li>
+                <li>Paste it above &amp; click <strong class="text-slate-200">Save</strong> — it stays only in your browser, never sent to GitHub.</li>
+              </ol>
+            </details>
           </div>
         </div>
 

@@ -838,6 +838,12 @@ function setScanMode(mode) {
   document.getElementById('ocr-drop-title').innerText = mode === 'attendance'
     ? 'Drop your ERP attendance screenshot here'
     : 'Drop your Exam Routine / Noticeboard photo here';
+  const rawBox = document.getElementById('ocr-raw-text');
+  if (rawBox) {
+    rawBox.placeholder = mode === 'attendance'
+      ? 'Paste messy text from ERP portals, PDFs, or WhatsApp notices...\nExample:\nOperating Systems 26/31\nComputer Networks 20 27 74%'
+      : 'Paste messy exam routine or WhatsApp notice forward...\nExample:\n12 Dec 2026 - Operating Systems (10:00 AM - 1:00 PM)\n14/12/2026 Computer Networks AN';
+  }
 }
 
 // Drag & Drop and Ctrl+V Paste support
@@ -874,13 +880,78 @@ function handleImageUpload(e) {
   }
 }
 
+function updateAiModeUi() {
+  const key = (localStorage.getItem('studentos_gemini_key') || '').trim();
+  const hasKey = key.length > 0;
+  const headerBadge = document.getElementById('ai-mode-badge');
+  const cardBadge = document.getElementById('ai-card-badge');
+  const clearBtn = document.getElementById('btn-clear-gemini-key');
+  const offlineBtn = document.getElementById('btn-offline-parse');
+  const smartBtn = document.getElementById('btn-smart-parse');
+
+  if (headerBadge) {
+    headerBadge.innerText = hasKey ? 'AI Smart Cleanup Active' : 'Free Offline Mode';
+    headerBadge.className = hasKey
+      ? 'px-2 py-0.5 text-[10px] font-semibold rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30'
+      : 'px-2 py-0.5 text-[10px] font-semibold rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+  }
+  if (cardBadge) {
+    cardBadge.innerText = hasKey ? 'AI Active' : 'Offline Active';
+    cardBadge.className = hasKey
+      ? 'text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded font-semibold'
+      : 'text-[10px] bg-slate-800 text-slate-300 border border-slate-700 px-2 py-0.5 rounded font-semibold';
+  }
+  if (clearBtn) clearBtn.classList.toggle('hidden', !hasKey);
+  if (offlineBtn) offlineBtn.classList.toggle('hidden', !hasKey);
+  if (smartBtn) {
+    smartBtn.innerText = hasKey ? 'AI Smart Cleanup →' : 'Clean Up Text →';
+  }
+}
+
 function saveGeminiKey() {
   const k = document.getElementById('gemini-key-input').value.trim();
   localStorage.setItem('studentos_gemini_key', k);
-  showToast(k ? 'Gemini API key saved locally in your browser' : 'Gemini API key cleared', 'success');
+  updateAiModeUi();
+  showToast(k ? 'Google AI key saved locally in your browser' : 'Google AI key cleared', 'success');
 }
+
+function clearGeminiKey() {
+  localStorage.removeItem('studentos_gemini_key');
+  const input = document.getElementById('gemini-key-input');
+  if (input) input.value = '';
+  updateAiModeUi();
+  showToast('Google AI key removed — switched to Free Offline Mode', 'info');
+}
+
 const savedGKey = localStorage.getItem('studentos_gemini_key');
 if (savedGKey) document.getElementById('gemini-key-input').value = savedGKey;
+updateAiModeUi();
+
+function loadMessyOcrSample() {
+  const box = document.getElementById('ocr-raw-text');
+  if (!box) return;
+  if (currentScanMode === 'attendance') {
+    box.value = [
+      'Sl.No | Course Code | Subject Name | Present | Absent | Total | %',
+      '1. CS501 Operating Systems  31  6  37  83.78%',
+      '2. CS502 Computer Networks',
+      'Present: 22  Total: 30  (73.3%)',
+      '3. CS591 DBMS Practical Lab - 11/12',
+      '4. HU501 Engineering Economics 18 / 25'
+    ].join('\n');
+    showToast('Loaded messy ERP attendance sample — click Clean Up below!', 'info');
+  } else {
+    box.value = [
+      '*FINAL SEM EXAM ROUTINE NOTICE - DEC 2026*',
+      'All students report 20 mins early with ID card.',
+      '1) 12 Dec 2026 - CS501 Operating Systems (10:00 AM - 1:00 PM)',
+      '2) 14/12/2026 | Computer Networks | AN 2:00 PM',
+      '3) 2026-12-17: Database Management Systems (Morning FN)',
+      '4) Dec 19, 2026 - Software Engineering'
+    ].join('\n');
+    showToast('Loaded messy WhatsApp exam notice — click Clean Up below!', 'info');
+  }
+}
 
 async function processImageFile(file) {
   // Show image preview
@@ -903,10 +974,10 @@ async function processImageFile(file) {
   bar.style.width = '5%';
 
   // Check if user provided a free Gemini API key for AI Vision parsing
-  const geminiKey = localStorage.getItem('studentos_gemini_key');
+  const geminiKey = (localStorage.getItem('studentos_gemini_key') || '').trim();
   if (geminiKey) {
     try {
-      statusTxt.innerText = 'Analyzing image with Gemini Vision...';
+      statusTxt.innerText = 'Cleaning up screenshot with Google AI...';
       pctTxt.innerText = '50%';
       bar.style.width = '50%';
       const aiOk = await runGeminiVisionParse(file, geminiKey);
@@ -915,7 +986,7 @@ async function processImageFile(file) {
         return;
       }
     } catch (err) {
-      showToast('Gemini scan failed, falling back to offline OCR...', 'error');
+      showToast(`Google AI scan failed (${err.message}), using offline OCR instead...`, 'error');
     }
   }
 
@@ -945,11 +1016,74 @@ async function processImageFile(file) {
       showToast('Could not read text from image. Try a clearer crop or paste text manually.', 'error');
       return;
     }
-    parseCurrentRawText();
+    parseCurrentRawText(true);
   } catch (err) {
     progBox.classList.add('hidden');
     showToast('OCR error: ' + (err.message || 'Could not process image'), 'error');
   }
+}
+
+function getGeminiPromptForMode(extraContext = '') {
+  const base = currentScanMode === 'attendance'
+    ? 'Extract all college subjects and attendance counts from the input. Return ONLY a JSON array of objects with keys: "name" (clean subject name without serial numbers or percentages), "code" (course code string or ""), "attended" (integer), "total" (integer), "maxMarks" (integer: 3 for labs/practicals, 5 otherwise).'
+    : 'Extract all exam dates and subjects from the input. Return ONLY a JSON array of objects with keys: "subject" (clean subject name), "date" (YYYY-MM-DD string, assume current year if year is omitted), "shift" (time or shift like "FN 10:00 AM - 1:00 PM" or "").';
+  return extraContext ? `${base}\n\nInput text:\n${extraContext}` : base;
+}
+
+async function callGeminiApi(parts, apiKey) {
+  const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  let lastError = new Error('Could not reach Google AI');
+
+  for (const model of models) {
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts }] })
+    });
+
+    if (!resp.ok) {
+      const errBody = await resp.json().catch(() => ({}));
+      const msg = errBody?.error?.message || `HTTP ${resp.status}`;
+      lastError = new Error(msg);
+      // Only fall back to older model if the model endpoint itself was not found
+      if (resp.status === 404) continue;
+      throw lastError;
+    }
+
+    const data = await resp.json();
+    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const cleaned = raw.replace(/```json|```/gi, '').trim();
+    const match = cleaned.match(/\[[\s\S]*\]/);
+    if (!match) return { items: null, raw };
+    return { items: JSON.parse(match[0]), raw };
+  }
+
+  throw lastError;
+}
+
+function applyParsedAiItems(items) {
+  if (!Array.isArray(items) || items.length === 0) return false;
+  if (currentScanMode === 'attendance') {
+    parsedOcrRows = items.map(it => {
+      const name = String(it.name || 'Subject').trim();
+      const isLab = /\b(lab|practical|workshop)\b/i.test(name);
+      const attended = Math.max(0, parseInt(it.attended, 10) || 0);
+      const total = Math.max(attended, parseInt(it.total, 10) || 0);
+      const maxMarks = [0, 3, 5].includes(parseInt(it.maxMarks, 10))
+        ? parseInt(it.maxMarks, 10)
+        : (isLab ? 3 : 5);
+      return { name, code: String(it.code || '').trim(), attended, total, maxMarks };
+    });
+    renderOcrAttendanceReview();
+  } else {
+    parsedOcrExams = items.map(it => ({
+      subject: String(it.subject || 'Exam').trim(),
+      date: String(it.date || new Date().toISOString().slice(0, 10)).trim(),
+      shift: String(it.shift || '').trim()
+    }));
+    renderOcrExamReview();
+  }
+  return true;
 }
 
 async function runGeminiVisionParse(file, apiKey) {
@@ -960,185 +1094,272 @@ async function runGeminiVisionParse(file, apiKey) {
     r.readAsDataURL(file);
   });
 
-  const promptText = currentScanMode === 'attendance'
-    ? 'Extract all subjects and attendance counts from this college ERP screenshot. Return ONLY a JSON array of objects with keys: "name" (string), "code" (string or ""), "attended" (number), "total" (number).'
-    : 'Extract all exam dates and subjects from this college exam routine image. Return ONLY a JSON array of objects with keys: "subject" (string), "date" (YYYY-MM-DD string), "shift" (string or "").';
-
-  const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{
-        parts: [
-          { text: promptText },
-          { inline_data: { mime_type: file.type || 'image/png', data: base64 } }
-        ]
-      }]
-    })
-  });
-  if (!resp.ok) throw new Error('API ' + resp.status);
-  const data = await resp.json();
-  const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  document.getElementById('ocr-raw-text').value = raw;
-  const match = raw.match(/\[[\s\S]*\]/);
-  if (!match) return false;
-  const items = JSON.parse(match[0]);
-
-  if (currentScanMode === 'attendance') {
-    parsedOcrRows = items.map(it => ({
-      name: String(it.name || 'Subject').trim(),
-      code: String(it.code || '').trim(),
-      attended: Math.max(0, parseInt(it.attended) || 0),
-      total: Math.max(0, parseInt(it.total) || 0),
-      maxMarks: 5
-    }));
-    renderOcrAttendanceReview();
-  } else {
-    parsedOcrExams = items.map(it => ({
-      subject: String(it.subject || 'Exam').trim(),
-      date: String(it.date || new Date().toISOString().slice(0, 10)),
-      shift: String(it.shift || '').trim()
-    }));
-    renderOcrExamReview();
-  }
-  showToast('Scanned with Gemini Vision!', 'success');
+  const parts = [
+    { text: getGeminiPromptForMode() },
+    { inline_data: { mime_type: file.type || 'image/png', data: base64 } }
+  ];
+  const { items, raw } = await callGeminiApi(parts, apiKey);
+  if (raw) document.getElementById('ocr-raw-text').value = raw;
+  if (!applyParsedAiItems(items)) return false;
+  showToast(`AI cleaned ${items.length} row(s) from screenshot!`, 'success');
   return true;
 }
 
-function parseCurrentRawText() {
+async function runGeminiTextParse(rawText, apiKey) {
+  const { items } = await callGeminiApi([{ text: getGeminiPromptForMode(rawText) }], apiKey);
+  if (!applyParsedAiItems(items)) return false;
+  showToast(`AI cleaned ${items.length} row(s) from text!`, 'success');
+  return true;
+}
+
+async function parseCurrentRawText(forceOffline = false) {
   const text = document.getElementById('ocr-raw-text').value.trim();
-  if (!text) return showToast('Upload a screenshot or paste text first.', 'error');
+  if (!text) return showToast('Upload a screenshot, paste text, or click "Try Messy Sample" first.', 'error');
+
+  const geminiKey = (localStorage.getItem('studentos_gemini_key') || '').trim();
+  if (!forceOffline && geminiKey) {
+    const progBox = document.getElementById('ocr-progress-box');
+    const statusTxt = document.getElementById('ocr-status-text');
+    const pctTxt = document.getElementById('ocr-progress-pct');
+    const bar = document.getElementById('ocr-progress-bar');
+
+    progBox.classList.remove('hidden');
+    statusTxt.innerText = 'Running Google AI Smart Cleanup...';
+    pctTxt.innerText = '60%';
+    bar.style.width = '60%';
+
+    try {
+      const ok = await runGeminiTextParse(text, geminiKey);
+      progBox.classList.add('hidden');
+      if (ok) return;
+      showToast('AI could not find structured rows — trying offline cleaner...', 'info');
+    } catch (err) {
+      progBox.classList.add('hidden');
+      showToast(`Google AI error (${err.message}) — falling back to offline cleaner.`, 'error');
+    }
+  }
 
   if (currentScanMode === 'attendance') {
     parsedOcrRows = parseAttendanceText(text);
     if (parsedOcrRows.length === 0) {
       parsedOcrRows = [{ name: '', code: '', attended: 0, total: 0, maxMarks: 5 }];
-      showToast('OCR ran, but table columns were unclear. You can add/edit rows below!', 'info');
+      showToast('Offline cleaner found unclear columns. Edit or add rows below!', 'info');
     } else {
-      showToast(`Detected ${parsedOcrRows.length} subject row(s)! Verify below.`, 'success');
+      showToast(`Offline cleaner detected ${parsedOcrRows.length} subject row(s)! Verify below.`, 'success');
     }
     renderOcrAttendanceReview();
   } else {
     parsedOcrExams = parseExamRoutineText(text);
     if (parsedOcrExams.length === 0) {
       parsedOcrExams = [{ subject: '', date: new Date().toISOString().slice(0, 10), shift: '' }];
-      showToast('Could not auto-match dates. Edit or add rows below!', 'info');
+      showToast('Could not auto-match dates offline. Edit or add rows below!', 'info');
     } else {
-      showToast(`Detected ${parsedOcrExams.length} exam(s)! Verify below.`, 'success');
+      showToast(`Offline cleaner detected ${parsedOcrExams.length} exam(s)! Verify below.`, 'success');
     }
     renderOcrExamReview();
   }
 }
 
+function parseAttendanceCountsFromLine(line) {
+  // Explicit fraction e.g. "26/31" or "26 / 31"
+  const slashMatch = line.match(/^(.*?)\b(\d{1,3})\s*\/\s*(\d{1,3})\b/);
+  if (slashMatch) {
+    const a = parseInt(slashMatch[2], 10);
+    const t = parseInt(slashMatch[3], 10);
+    if (t >= a && t > 0) {
+      return { prefix: slashMatch[1], attended: a, total: t };
+    }
+  }
+
+  // Labeled counts e.g. "Present: 22 Total: 30" or "Attended 22 Delivered 30"
+  const attLbl = line.match(/\b(?:present|attended|att)\s*[:=\-]?\s*(\d{1,3})\b/i);
+  const totLbl = line.match(/\b(?:total|delivered|conducted|held)\s*[:=\-]?\s*(\d{1,3})\b/i);
+  if (attLbl && totLbl) {
+    const a = parseInt(attLbl[1], 10);
+    const t = parseInt(totLbl[1], 10);
+    if (t >= a && t > 0) {
+      const firstIdx = Math.min(attLbl.index, totLbl.index);
+      return { prefix: line.slice(0, firstIdx), attended: a, total: t };
+    }
+  }
+
+  // Columnar numbers e.g. "Operating Systems  26  5  31  83.87%"
+  const numTokens = [...line.matchAll(/\b\d+(?:\.\d+)?%?/g)];
+  if (numTokens.length >= 2) {
+    const firstNumIdx = numTokens[0].index;
+    const prefix = line.slice(0, firstNumIdx);
+    const ints = numTokens
+      .filter(m => !m[0].includes('%') && !m[0].includes('.'))
+      .map(m => parseInt(m[0], 10))
+      .filter(n => n >= 0 && n <= 500);
+
+    let attended = null, total = null;
+    if (ints.length >= 3) {
+      if (ints[0] + ints[1] === ints[2]) {
+        attended = ints[0];
+        total = ints[2];
+      } else if (ints[0] <= ints[1]) {
+        attended = ints[0];
+        total = ints[1];
+      }
+    } else if (ints.length === 2) {
+      if (ints[0] <= ints[1] && ints[1] > 0) {
+        attended = ints[0];
+        total = ints[1];
+      } else if (ints[1] <= ints[0] && ints[0] > 0) {
+        total = ints[0];
+        attended = ints[1];
+      }
+    }
+
+    if (attended !== null && total !== null && total > 0) {
+      return { prefix, attended, total };
+    }
+  }
+  return null;
+}
+
 function parseAttendanceText(raw) {
-  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 2);
+  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 1);
   const results = [];
+  let pendingSubjectLine = '';
 
   for (const line of lines) {
-    // Skip header rows
-    if (/^(sl\.?|s\.?no|subject|course|attended|total|percentage)/i.test(line) && !/\d+\s*\/\s*\d+/.test(line)) {
+    // Skip table header rows
+    if (/^(sl\.?\s*no|s\.?\s*no|sr\.?\s*no|subject|course\s*code|attended|total|percentage)/i.test(line) && !/\d+\s*\/\s*\d+/.test(line)) {
+      pendingSubjectLine = '';
       continue;
     }
 
-    // Pattern 1: explicit fraction e.g. "Operating Systems 26/31" or "CS501 Operating Systems 26 / 31"
-    const slashMatch = line.match(/^(.*?)\b(\d{1,3})\s*\/\s*(\d{1,3})\b/);
-    if (slashMatch) {
-      const name = cleanSubjectName(slashMatch[1]);
-      const a = parseInt(slashMatch[2], 10);
-      const t = parseInt(slashMatch[3], 10);
-      if (name.length >= 2 && t >= a && t > 0) {
-        results.push({ name, code: extractCode(line), attended: a, total: t, maxMarks: 5 });
-        continue;
+    const parsed = parseAttendanceCountsFromLine(line);
+    if (parsed) {
+      const code = extractCode(line) || extractCode(pendingSubjectLine);
+      let name = cleanSubjectName(parsed.prefix);
+      // If counts were on a separate line (e.g. "Present: 22 Total: 30"), take subject from previous line
+      if (name.length < 3 && pendingSubjectLine) {
+        name = cleanSubjectName(pendingSubjectLine);
       }
-    }
-
-    // Pattern 2: Numbers in columns (e.g., "Operating Systems  26  5  31  83.87%" or "Operating Systems 26 31 83.9")
-    const numTokens = [...line.matchAll(/\b\d+(?:\.\d+)?%?/g)];
-    if (numTokens.length >= 2) {
-      const firstNumIdx = numTokens[0].index;
-      const rawName = line.slice(0, firstNumIdx);
-      const name = cleanSubjectName(rawName);
-      if (name.length < 3) continue;
-
-      const ints = numTokens
-        .filter(m => !m[0].includes('%') && !m[0].includes('.'))
-        .map(m => parseInt(m[0], 10))
-        .filter(n => n >= 0 && n <= 500);
-
-      let attended = null, total = null;
-      if (ints.length >= 3) {
-        // Check if col1 + col2 == col3 (Present, Absent, Total)
-        if (ints[0] + ints[1] === ints[2]) {
-          attended = ints[0];
-          total = ints[2];
-        } else if (ints[0] <= ints[1]) {
-          attended = ints[0];
-          total = ints[1];
-        }
-      } else if (ints.length === 2) {
-        if (ints[0] <= ints[1] && ints[1] > 0) {
-          attended = ints[0];
-          total = ints[1];
-        } else if (ints[1] <= ints[0] && ints[0] > 0) {
-          // Sometimes Total comes before Attended
-          total = ints[0];
-          attended = ints[1];
-        }
+      pendingSubjectLine = '';
+      if (name.length >= 2) {
+        // Strip leading course code from display name only if there is still a descriptive title
+        const withoutCode = code ? name.replace(code, '').replace(/^[\s\-:|]+/, '').trim() : name;
+        const finalName = withoutCode.length >= 3 ? withoutCode : name;
+        const isLab = /\b(lab|practical|workshop)\b/i.test(finalName);
+        results.push({
+          name: finalName,
+          code,
+          attended: parsed.attended,
+          total: parsed.total,
+          maxMarks: isLab ? 3 : 5
+        });
       }
-
-      if (attended !== null && total !== null && total > 0) {
-        results.push({ name, code: extractCode(line), attended, total, maxMarks: 5 });
-      }
+    } else if (/[a-zA-Z]{3,}/.test(line) && !/^\d+%?$/.test(line)) {
+      // Remember text-only line in case the attendance numbers appear on the next line
+      pendingSubjectLine = line;
     }
   }
   return results;
 }
 
 function extractCode(line) {
+  if (!line) return '';
   const m = line.match(/\b([A-Z]{2,5}[-\s]?\d{3,4})\b/);
   return m ? m[1] : '';
 }
 
 function cleanSubjectName(str) {
-  return str
+  return String(str || '')
     .replace(/^\d+[\.\)\s]+/, '') // strip serial number
     .replace(/\|/g, ' ')
+    .replace(/[\-\:]+$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function extractDateFromLine(line) {
+  const months = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
+  const curYear = String(new Date().getFullYear());
+
+  // YYYY-MM-DD or YYYY/MM/DD
+  const ymd = line.match(/\b(20\d{2})[\/\-](\d{1,2})[\/\-](\d{1,2})\b/);
+  if (ymd) {
+    return { isoDate: `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`, matched: ymd[0] };
+  }
+
+  // DD/MM/YYYY or DD-MM-YY
+  const dmy = line.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
+  if (dmy) {
+    const yy = dmy[3].length === 2 ? '20' + dmy[3] : dmy[3];
+    return { isoDate: `${yy}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`, matched: dmy[0] };
+  }
+
+  // 12 Dec 2026 / 12th December 2026
+  const dMonth = line.match(/\b(\d{1,2})(?:st|nd|rd|th)?[\s\-\.]+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*,?(?:[\s\-]+(\d{2,4}))?\b/i);
+  if (dMonth) {
+    const dd = dMonth[1].padStart(2, '0');
+    const mm = months[dMonth[2].toLowerCase().slice(0, 3)];
+    const yy = dMonth[3] ? (dMonth[3].length === 2 ? '20' + dMonth[3] : dMonth[3]) : curYear;
+    return { isoDate: `${yy}-${mm}-${dd}`, matched: dMonth[0] };
+  }
+
+  // Dec 12, 2026 / December 12
+  const mDay = line.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s\-]+(\d{1,2})(?:st|nd|rd|th)?,?(?:[\s\-]+(\d{2,4}))?\b/i);
+  if (mDay) {
+    const dd = mDay[2].padStart(2, '0');
+    const mm = months[mDay[1].toLowerCase().slice(0, 3)];
+    const yy = mDay[3] ? (mDay[3].length === 2 ? '20' + mDay[3] : mDay[3]) : curYear;
+    return { isoDate: `${yy}-${mm}-${dd}`, matched: mDay[0] };
+  }
+
+  // DD/MM without year
+  const dm = line.match(/\b(\d{1,2})[\/\-](\d{1,2})\b/);
+  if (dm && parseInt(dm[1], 10) <= 31 && parseInt(dm[2], 10) <= 12) {
+    return { isoDate: `${curYear}-${dm[2].padStart(2, '0')}-${dm[1].padStart(2, '0')}`, matched: dm[0] };
+  }
+
+  return null;
+}
+
+function extractShiftFromLine(line) {
+  const timeRange = line.match(/\(?\b\d{1,2}(?::\d{2})?\s*(?:AM|PM)?\s*(?:\-|to)\s*\d{1,2}(?::\d{2})?\s*(?:AM|PM)\b\)?/i);
+  if (timeRange) {
+    return { shift: timeRange[0].replace(/^\(|\)$/g, '').trim(), matched: timeRange[0] };
+  }
+  const shiftWord = line.match(/\(?\b(?:Morning\s*FN|Afternoon\s*AN|Morning|Afternoon|Evening|Forenoon|FN|AN)(?:\s+\d{1,2}(?::\d{2})?\s*(?:AM|PM))?\)?/i);
+  if (shiftWord) {
+    return { shift: shiftWord[0].replace(/^\(|\)$/g, '').trim(), matched: shiftWord[0] };
+  }
+  return { shift: '', matched: '' };
 }
 
 function parseExamRoutineText(raw) {
   const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const exams = [];
-  const months = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
+  let pendingDateInfo = null;
 
   for (const line of lines) {
-    let isoDate = null;
-    let rest = line;
-
-    // DD/MM/YYYY or DD-MM-YYYY
-    const dmy = line.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
-    if (dmy) {
-      const dd = dmy[1].padStart(2, '0');
-      const mm = dmy[2].padStart(2, '0');
-      const yy = dmy[3].length === 2 ? '20' + dmy[3] : dmy[3];
-      isoDate = `${yy}-${mm}-${dd}`;
-      rest = line.replace(dmy[0], '').trim();
-    } else {
-      // 12 Dec 2026 or Dec 12
-      const named = line.match(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+(\d{4}))?/i);
-      if (named) {
-        const dd = named[1].padStart(2, '0');
-        const mm = months[named[2].toLowerCase().slice(0, 3)];
-        const yy = named[3] || String(new Date().getFullYear());
-        isoDate = `${yy}-${mm}-${dd}`;
-        rest = line.replace(named[0], '').trim();
+    const dateInfo = extractDateFromLine(line);
+    if (dateInfo) {
+      let rest = line.replace(dateInfo.matched, '').trim();
+      const shiftInfo = extractShiftFromLine(rest);
+      if (shiftInfo.matched) rest = rest.replace(shiftInfo.matched, '').trim();
+      const subject = cleanSubjectName(rest.replace(/[\-:|()]/g, ' '));
+      if (subject.length >= 2) {
+        exams.push({ subject, date: dateInfo.isoDate, shift: shiftInfo.shift });
+        pendingDateInfo = null;
+      } else {
+        // Date on its own line; capture subject from the next line
+        pendingDateInfo = { isoDate: dateInfo.isoDate, shift: shiftInfo.shift };
       }
-    }
-
-    if (isoDate) {
-      const subject = cleanSubjectName(rest.replace(/[-:|]/g, ' ')) || 'Exam';
-      exams.push({ subject, date: isoDate, shift: '' });
+    } else if (pendingDateInfo && /[a-zA-Z]{3,}/.test(line)) {
+      let rest = line;
+      const shiftInfo = extractShiftFromLine(rest);
+      if (shiftInfo.matched) rest = rest.replace(shiftInfo.matched, '').trim();
+      const subject = cleanSubjectName(rest.replace(/[\-:|()]/g, ' '));
+      if (subject.length >= 2) {
+        exams.push({ subject, date: pendingDateInfo.isoDate, shift: shiftInfo.shift || pendingDateInfo.shift });
+        pendingDateInfo = null;
+      }
     }
   }
   return exams;
@@ -1200,11 +1421,17 @@ function applyOcrToApp(mode) {
     }));
   } else {
     valid.forEach((r, i) => {
-      const existing = appState.subjects.find(s => s.name.toLowerCase() === r.name.trim().toLowerCase());
+      const normName = r.name.trim().toLowerCase();
+      const normCode = (r.code || '').replace(/[\s\-]/g, '').toLowerCase();
+      const existing = appState.subjects.find(s =>
+        (normCode && (s.code || '').replace(/[\s\-]/g, '').toLowerCase() === normCode) ||
+        s.name.toLowerCase() === normName
+      );
       if (existing) {
         existing.attended = Math.max(0, r.attended);
         existing.total = Math.max(r.attended, r.total);
         existing.maxMarks = r.maxMarks;
+        if (r.code && !existing.code) existing.code = r.code;
       } else {
         appState.subjects.push({
           id: (Date.now() + i).toString(),
@@ -1256,13 +1483,21 @@ function addBlankOcrExamRow() {
 function applyOcrExamsToApp() {
   const valid = parsedOcrExams.filter(e => e.subject.trim() && e.date);
   if (valid.length === 0) return showToast('Add at least one valid exam', 'error');
+  let added = 0;
   valid.forEach((ex, i) => {
-    appState.exams.push({ id: (Date.now() + i).toString(), subject: ex.subject.trim(), date: ex.date, shift: ex.shift });
+    const subj = ex.subject.trim();
+    const exists = appState.exams.find(e => e.subject.toLowerCase() === subj.toLowerCase() && e.date === ex.date);
+    if (exists) {
+      if (ex.shift) exists.shift = ex.shift;
+    } else {
+      appState.exams.push({ id: (Date.now() + i).toString(), subject: subj, date: ex.date, shift: ex.shift });
+      added++;
+    }
   });
   appState.isDemo = false;
   saveState();
   switchTab('career');
-  showToast(`Added ${valid.length} exam(s) to Exam Planner!`, 'success');
+  showToast(added > 0 ? `Added ${added} exam(s) to Exam Planner!` : 'Updated existing exam(s) in Exam Planner!', 'success');
 }
 
 // ==================== BUDGET & SPLITS ACTIONS ====================
