@@ -61,17 +61,20 @@
         <button onclick="switchTab('today')" id="tab-btn-today" class="tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-white bg-brand-600 shadow-sm">
           <i class="fa-solid fa-compass mr-1.5"></i>Today
         </button>
+        <button onclick="switchTab('academics')" id="tab-btn-academics" class="tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
+          <i class="fa-solid fa-award mr-1.5"></i>CGPA &amp; Syllabus
+        </button>
         <button onclick="switchTab('attendance')" id="tab-btn-attendance" class="tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
-          <i class="fa-solid fa-calculator mr-1.5"></i>Bunk & Marks
+          <i class="fa-solid fa-calculator mr-1.5"></i>Bunk &amp; Marks
         </button>
         <button onclick="switchTab('ocr')" id="tab-btn-ocr" class="tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
-          <i class="fa-solid fa-camera mr-1.5"></i>ERP & Routine Scan
+          <i class="fa-solid fa-camera mr-1.5"></i>ERP &amp; Routine Scan
         </button>
         <button onclick="switchTab('budget')" id="tab-btn-budget" class="tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
           <i class="fa-solid fa-wallet mr-1.5"></i>₹ Wallet
         </button>
         <button onclick="switchTab('career')" id="tab-btn-career" class="tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
-          <i class="fa-solid fa-briefcase mr-1.5"></i>Career & Exams
+          <i class="fa-solid fa-briefcase mr-1.5"></i>Career &amp; Exams
         </button>
       </nav>
 
@@ -523,6 +526,255 @@
       </div>
     </section>
 
+    <!-- ==================== VIEW 6: CGPA, SYLLABUS & PERKS HUB ==================== -->
+    <section id="view-academics" class="view-panel hidden space-y-6">
+      <!-- Top Header & Stream Selector -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-xl font-bold text-white tracking-tight">CGPA, Marks &amp; Syllabus Hub</h2>
+            <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+              UGC · AICTE · MBBS (NMC)
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">Official Indian grading &amp; conversion rules + syllabus progress rewards.</p>
+        </div>
+
+        <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-800 shrink-0 self-start">
+          <button onclick="setAcademicMode('ugc')" id="acad-mode-ugc" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-brand-600 text-white transition">
+            UGC CBCS
+          </button>
+          <button onclick="setAcademicMode('aicte')" id="acad-mode-aicte" class="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition">
+            AICTE / Engg
+          </button>
+          <button onclick="setAcademicMode('mbbs')" id="acad-mode-mbbs" class="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition">
+            MBBS (NMC)
+          </button>
+        </div>
+      </div>
+
+      <!-- PART 1: UGC / AICTE / MBBS ENGINE -->
+      <div id="acad-cgpa-panel" class="space-y-5">
+        <!-- Summary KPI Cards (UGC / AICTE) -->
+        <div id="acad-gpa-summary" class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
+            <p class="text-[11px] font-semibold text-slate-400">Cumulative CGPA</p>
+            <p class="text-2xl font-extrabold text-white mt-1" id="acad-overall-cgpa">0.00</p>
+            <p class="text-[11px] text-indigo-300 mt-0.5" id="acad-total-credits">0 Total Credits</p>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
+            <p class="text-[11px] font-semibold text-slate-400">Official Percentage</p>
+            <p class="text-2xl font-extrabold text-emerald-400 mt-1" id="acad-converted-pct">0.0%</p>
+            <p class="text-[11px] text-slate-400 mt-0.5 truncate" id="acad-formula-label">CGPA × 10</p>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
+            <p class="text-[11px] font-semibold text-slate-400">Standing / Backlogs</p>
+            <p class="text-xl font-extrabold text-white mt-1" id="acad-standing-label">—</p>
+            <p class="text-[11px] text-slate-400 mt-0.5" id="acad-backlog-count">0 active backlogs</p>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col justify-between">
+            <label class="text-[11px] font-semibold text-slate-400 block">University % Formula</label>
+            <select id="acad-formula-select" onchange="setAcademicFormula(this.value)" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-500">
+              <option value="ugc-10">UGC / DU / Anna / NIT (CGPA × 10)</option>
+              <option value="vtu-075">VTU / MAKAUT / RGPV ((CGPA − 0.75) × 10)</option>
+              <option value="aicte-05">AICTE Standard ((CGPA − 0.50) × 10)</option>
+              <option value="mumbai-71">Mumbai Univ 10-Pt (7.1 × CGPA + 11)</option>
+              <option value="sppu-89">SPPU Pune (CGPA × 8.9)</option>
+              <option value="cbse-95">9.5 Scale (CGPA × 9.5)</option>
+              <option value="custom">Custom Formula</option>
+            </select>
+            <div id="acad-custom-formula-wrap" class="hidden grid grid-cols-2 gap-1.5 mt-2">
+              <input type="number" step="0.01" id="acad-custom-mult" onchange="updateCustomFormula()" placeholder="Mult (10)" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[11px] text-white">
+              <input type="number" step="0.01" id="acad-custom-offset" onchange="updateCustomFormula()" placeholder="Sub (0)" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[11px] text-white">
+            </div>
+          </div>
+        </div>
+
+        <!-- Semesters List + Target CGPA Planner (UGC / AICTE) -->
+        <div id="acad-semesters-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="lg:col-span-2 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white">Semester-Wise SGPA &amp; Subjects</h3>
+              <button onclick="addAcademicSemester()" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-brand-600 hover:bg-brand-500 text-white transition">
+                <i class="fa-solid fa-plus mr-1"></i> Add Semester
+              </button>
+            </div>
+            <div id="acad-semesters-list" class="space-y-4">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Target CGPA Placement Planner -->
+          <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-4 self-start">
+            <div>
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-bullseye text-amber-400"></i> Placement CGPA Planner
+              </h3>
+              <p class="text-[11px] text-slate-400 mt-1">Find out what SGPA you need in remaining semesters to hit your dream cutoff.</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="text-[10px] font-semibold text-slate-400 block mb-1">Current CGPA</label>
+                <input type="number" step="0.01" min="0" max="10" id="plan-current-cgpa" oninput="updateTargetCgpaPlanner()" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white">
+              </div>
+              <div>
+                <label class="text-[10px] font-semibold text-slate-400 block mb-1">Target CGPA</label>
+                <input type="number" step="0.01" min="0" max="10" id="plan-target-cgpa" oninput="updateTargetCgpaPlanner()" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-emerald-300">
+              </div>
+              <div>
+                <label class="text-[10px] font-semibold text-slate-400 block mb-1">Completed Sems</label>
+                <input type="number" min="1" max="12" id="plan-done-sems" oninput="updateTargetCgpaPlanner()" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white">
+              </div>
+              <div>
+                <label class="text-[10px] font-semibold text-slate-400 block mb-1">Remaining Sems</label>
+                <input type="number" min="1" max="12" id="plan-rem-sems" oninput="updateTargetCgpaPlanner()" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white">
+              </div>
+            </div>
+            <button type="button" onclick="syncPlannerFromSemesters()" class="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-indigo-300 border border-slate-700 transition">
+              Use My Calculated CGPA Above
+            </button>
+            <div id="plan-result-box" class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-xs space-y-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- MBBS (NMC CBME) PANEL -->
+        <div id="acad-mbbs-panel" class="hidden space-y-4">
+          <div class="p-4 rounded-2xl bg-slate-900 border border-indigo-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-white">MBBS (NMC CBME) Theory + Practical Evaluator</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">Checks 40% separate Theory &amp; Practical pass minimums, 50% aggregate pass, First Class (65%+), and Distinction (75%+).</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="loadMbbsProfPreset('prof1')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Prof 1</button>
+              <button onclick="loadMbbsProfPreset('prof2')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Prof 2</button>
+              <button onclick="loadMbbsProfPreset('prof3a')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Prof 3 Pt-1</button>
+              <button onclick="loadMbbsProfPreset('prof3b')" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Prof 3 Pt-2</button>
+              <button onclick="addMbbsSubject()" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-brand-600 hover:bg-brand-500 text-white">+ Subject</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
+              <p class="text-[11px] font-semibold text-slate-400">Overall MBBS Aggregate</p>
+              <p class="text-2xl font-extrabold text-white mt-1" id="mbbs-overall-pct">0.0%</p>
+              <p class="text-[11px] text-slate-400 mt-0.5" id="mbbs-overall-marks">0 / 0 Marks</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
+              <p class="text-[11px] font-semibold text-slate-400">Prof Result Status</p>
+              <p class="text-xl font-extrabold mt-1" id="mbbs-prof-status">—</p>
+              <p class="text-[11px] text-slate-400 mt-0.5" id="mbbs-prof-subtext">Add marks below</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
+              <p class="text-[11px] font-semibold text-slate-400">Distinctions Earned</p>
+              <p class="text-2xl font-extrabold text-amber-400 mt-1" id="mbbs-distinction-count">0</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Subjects ≥ 75% (all parts passed)</p>
+            </div>
+          </div>
+          <div id="mbbs-subjects-list" class="space-y-2.5">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <!-- PART 2: GAMIFIED SYLLABUS TRACKER & MILESTONE LOOT BOX -->
+      <div class="pt-4 border-t border-slate-800/80 space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h3 class="text-lg font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-bars-progress text-emerald-400"></i> Syllabus Progress &amp; Reward Vault
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">Every 5 completed topics unlocks 1 real Indian student benefit/discount + 1 fact from your hobby field.</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <label class="text-[11px] font-semibold text-slate-400">My Hobby:</label>
+            <select id="reward-hobby-select" onchange="setRewardHobby(this.value)" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-indigo-300 font-semibold focus:outline-none focus:ring-1 focus:ring-brand-500">
+              <option value="coding">Coding &amp; AI</option>
+              <option value="music">Music &amp; Audio</option>
+              <option value="gaming">Gaming &amp; Esports</option>
+              <option value="cinema">Cinema &amp; Anime</option>
+              <option value="space">Astronomy &amp; Space</option>
+              <option value="photography">Photography &amp; Design</option>
+              <option value="fitness">Fitness &amp; Sports</option>
+              <option value="finance">Startups &amp; Finance</option>
+              <option value="medical">Medicine &amp; Bio</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Global Progress Bar + Milestone Loot Box CTA -->
+        <div class="p-5 rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950/30 to-slate-900 border border-slate-800 grid grid-cols-1 lg:grid-cols-3 gap-5 items-center">
+          <div class="lg:col-span-2 space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-white" id="syl-progress-label">0 / 0 Topics Completed (0%)</span>
+              <span class="text-indigo-300 font-semibold" id="syl-next-milestone">5 topics until next reward</span>
+            </div>
+            <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+              <div id="syl-progress-bar" class="h-full bg-gradient-to-r from-brand-500 to-emerald-400 rounded-full transition-all duration-300" style="width: 0%;"></div>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button onclick="loadSyllabusTemplate('cse')" class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">+ B.Tech CSE Template</button>
+              <button onclick="loadSyllabusTemplate('mbbs')" class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">+ MBBS Prof 1 Template</button>
+              <button onclick="loadSyllabusTemplate('ugc')" class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">+ UGC Core Template</button>
+            </div>
+          </div>
+
+          <!-- Loot Box Trigger -->
+          <div class="p-4 rounded-xl bg-slate-950/90 border border-slate-800 text-center space-y-2">
+            <div class="text-xs font-bold text-amber-300" id="lootbox-status-title">Complete 5 Topics to Unlock</div>
+            <p class="text-[11px] text-slate-400" id="lootbox-status-sub">1 Student Discount + 1 Hobby Fact waiting inside</p>
+            <button id="btn-claim-lootbox" onclick="claimMilestoneLootBox()" disabled class="w-full py-2 px-3 rounded-xl text-xs font-bold transition bg-slate-800 text-slate-500 cursor-not-allowed">
+              <i class="fa-solid fa-gift mr-1.5"></i> Claim Milestone Reward
+            </button>
+          </div>
+        </div>
+
+        <!-- Latest Reward Reveal Card -->
+        <div id="latest-reward-reveal" class="hidden p-5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-indigo-500/10 to-emerald-500/10 border border-amber-500/40 space-y-3">
+          <!-- Populated on claim -->
+        </div>
+
+        <!-- Syllabus Courses + Paste Importer & Unlocked Perks Drawer -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <!-- Left 2 cols: Courses + Paste Importer -->
+          <div class="lg:col-span-2 space-y-4">
+            <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-white"><i class="fa-solid fa-wand-magic-sparkles text-indigo-400 mr-1.5"></i>Quick-Import Syllabus</span>
+                <span class="text-[10px] text-slate-400">Uses AI if key saved, else smart splitter</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input type="text" id="syl-import-title" placeholder="Course Name (e.g. DBMS)" class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+                <input type="text" id="syl-import-text" placeholder="Paste units/topics separated by commas or lines..." class="sm:col-span-2 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+              </div>
+              <div class="flex justify-end">
+                <button onclick="importSyllabusFromInput()" id="btn-import-syllabus" class="px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-xs font-semibold text-white transition">
+                  Add Course &amp; Topics
+                </button>
+              </div>
+            </div>
+
+            <div id="syllabus-courses-list" class="space-y-4">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Right col: My Unlocked Perks Drawer -->
+          <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-3 self-start">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-bold text-white flex items-center gap-1.5">
+                <i class="fa-solid fa-ticket text-emerald-400"></i> My Unlocked Perks
+              </h4>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold" id="unlocked-perks-count">0 Unlocked</span>
+            </div>
+            <div id="unlocked-perks-list" class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <!-- ==================== MODAL: PROFILE & DATA SETTINGS ==================== -->
@@ -901,9 +1153,12 @@
   </div>
 
   <!-- Bottom Mobile Nav -->
-  <div id="mobile-bottom-nav" class="lg:hidden sticky bottom-0 z-40 border-t border-slate-800 bg-slate-950/95 backdrop-blur-md px-2 py-2 flex items-center justify-around">
+  <div id="mobile-bottom-nav" class="lg:hidden sticky bottom-0 z-40 border-t border-slate-800 bg-slate-950/95 backdrop-blur-md px-1.5 py-2 flex items-center justify-around">
     <button onclick="switchTab('today')" class="mobile-tab-btn flex flex-col items-center text-[10px] font-medium text-brand-400" id="m-tab-today">
       <i class="fa-solid fa-compass text-base mb-1"></i> Today
+    </button>
+    <button onclick="switchTab('academics')" class="mobile-tab-btn flex flex-col items-center text-[10px] font-medium text-slate-400" id="m-tab-academics">
+      <i class="fa-solid fa-award text-base mb-1"></i> CGPA
     </button>
     <button onclick="switchTab('attendance')" class="mobile-tab-btn flex flex-col items-center text-[10px] font-medium text-slate-400" id="m-tab-attendance">
       <i class="fa-solid fa-calculator text-base mb-1"></i> Marks
@@ -912,7 +1167,7 @@
       <i class="fa-solid fa-camera text-base mb-1"></i> Scan
     </button>
     <button onclick="switchTab('budget')" class="mobile-tab-btn flex flex-col items-center text-[10px] font-medium text-slate-400" id="m-tab-budget">
-      <i class="fa-solid fa-wallet text-base mb-1"></i> ₹ Wallet
+      <i class="fa-solid fa-wallet text-base mb-1"></i> Wallet
     </button>
     <button onclick="switchTab('career')" class="mobile-tab-btn flex flex-col items-center text-[10px] font-medium text-slate-400" id="m-tab-career">
       <i class="fa-solid fa-briefcase text-base mb-1"></i> Career
